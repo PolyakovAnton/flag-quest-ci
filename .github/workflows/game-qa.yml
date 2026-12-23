@@ -36,6 +36,7 @@ jobs:
           npm run build > /tmp/build.log 2>&1
           build_status=$?
           grep -E '^# (tests|suites|pass|fail|cancelled|skipped|todo) [0-9]+' /tmp/test.log || true
+          awk '/^not ok [0-9]+ / {print "Failed TAP test index:", $3}' /tmp/test.log
           echo "Unit test exit code: $test_status"
           echo "Build exit code: $build_status"
           rm -f /tmp/install.log /tmp/test.log /tmp/build.log
