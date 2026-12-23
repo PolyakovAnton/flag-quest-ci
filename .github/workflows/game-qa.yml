@@ -31,7 +31,7 @@ jobs:
           install_status=$?
           echo "Dependency installation exit code: $install_status"
           if [ "$install_status" -ne 0 ]; then exit 1; fi
-          npm test > /tmp/test.log 2>&1
+          (npm run prepare && node --test --test-reporter=tap tests/*.test.mjs) > /tmp/test.log 2>&1
           test_status=$?
           npm run build > /tmp/build.log 2>&1
           build_status=$?
