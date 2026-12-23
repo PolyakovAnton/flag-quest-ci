@@ -1,0 +1,25 @@
+name: QA infrastructure smoke
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/qa-smoke.yml'
+      - 'qa-trigger.txt'
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify Node test runner
+        shell: bash
+        run: |
+          node --version
+          cat > /tmp/qa-smoke.test.mjs <<'EOF'
+          import test from 'node:test';
+          import assert from 'node:assert/strict';
+          test('QA runner supports assertions', () => assert.equal(2 + 2, 4));
+          test('QA runner supports async tests', async () => assert.equal(await Promise.resolve('ready'), 'ready'));
+          EOF
+          node --test /tmp/qa-smoke.test.mjs
