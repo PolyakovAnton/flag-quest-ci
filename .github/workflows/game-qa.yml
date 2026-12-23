@@ -44,7 +44,7 @@ jobs:
           test_status=$?
           echo "unit=$test_status" >> "$QA_DIR/status"
           grep -E '^# (tests|suites|pass|fail|cancelled|skipped|todo) [0-9]+' "$QA_DIR/test.log" || true
-          npm run build > "$QA_DIR/build.log" 2>&1
+          npm run build:worker > "$QA_DIR/build.log" 2>&1
           build_status=$?
           echo "build=$build_status" >> "$QA_DIR/status"
           echo "Build exit code: $build_status"
@@ -65,7 +65,7 @@ jobs:
           echo "preview_ready=$ready" >> "$QA_DIR/status"
           if [ "$ready" -ne 1 ]; then exit 1; fi
           browser_failed=0
-          for scenario in first-lesson-route-browser compact-pages-browser learning-ui-smoke capsule-passport-browser titles-browser; do
+          for scenario in first-lesson-route-browser passport-geometry-browser compact-pages-browser learning-ui-smoke capsule-passport-browser titles-browser; do
             timeout 180s node "tests/$scenario.cjs" > "$QA_DIR/$scenario.log" 2>&1
             scenario_status=$?
             echo "$scenario=$scenario_status" >> "$QA_DIR/status"
@@ -106,7 +106,7 @@ jobs:
               'status': status,
               'unit_summary': [line for line in lines if re.fullmatch(r'# (?:tests|suites|pass|fail|cancelled|skipped|todo) [0-9]+', line)],
               'unit_failures': failures,
-              'browser_evidence': {name: read(name+'.log')[-10000:] for name in ['first-lesson-route-browser', 'compact-pages-browser', 'learning-ui-smoke', 'capsule-passport-browser', 'titles-browser'] if (d/(name+'.log')).exists()},
+              'browser_evidence': {name: read(name+'.log')[-24000:] for name in ['first-lesson-route-browser', 'passport-geometry-browser', 'compact-pages-browser', 'learning-ui-smoke', 'capsule-passport-browser', 'titles-browser'] if (d/(name+'.log')).exists()},
               'setup_failures': {name: read(name+'.log')[-4000:] for name,key in [('install','install'),('build','build'),('browser-install','browser_install')] if status.get(key) not in (None,'0')}
           }
           if status.get('unit') not in (None,'0') and not failures:
