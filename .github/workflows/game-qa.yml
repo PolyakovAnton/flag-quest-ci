@@ -35,11 +35,7 @@ jobs:
           test_status=$?
           npm run build > /tmp/build.log 2>&1
           build_status=$?
-          grep -E '^# (tests|suites|pass|fail|cancelled|skipped|todo) [0-9]+
-          echo "Build exit code: $build_status"
-          rm -f /tmp/install.log /tmp/test.log /tmp/build.log
-          if [ "$test_status" -ne 0 ] || [ "$build_status" -ne 0 ]; then exit 1; fi
- /tmp/test.log || true
+          grep -E '^# (tests|suites|pass|fail|cancelled|skipped|todo) [0-9]+' /tmp/test.log || true
           echo "Unit test exit code: $test_status"
           echo "Build exit code: $build_status"
           rm -f /tmp/install.log /tmp/test.log /tmp/build.log
