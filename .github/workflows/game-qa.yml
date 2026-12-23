@@ -65,7 +65,7 @@ jobs:
           echo "preview_ready=$ready" >> "$QA_DIR/status"
           if [ "$ready" -ne 1 ]; then exit 1; fi
           browser_failed=0
-          for scenario in first-lesson-route-browser compact-pages-browser learning-ui-smoke; do
+          for scenario in first-lesson-route-browser compact-pages-browser learning-ui-smoke capsule-passport-browser titles-browser; do
             timeout 180s node "tests/$scenario.cjs" > "$QA_DIR/$scenario.log" 2>&1
             scenario_status=$?
             echo "$scenario=$scenario_status" >> "$QA_DIR/status"
@@ -73,11 +73,9 @@ jobs:
             if [ "$scenario_status" -ne 0 ]; then browser_failed=1; fi
           done
           if [ "$test_status" -ne 0 ] || [ "$browser_failed" -ne 0 ]; then exit 1; fi
-      - name: Save diagnostic evidence exclusively to private QA branch
+      - name: Encrypt diagnostic evidence for private retrieval
         if: ${{ !cancelled() }}
         shell: bash
-        env:
-          GH_PAT: ${{ secrets.GH_PAT }}
         run: |
           cd "$RUNNER_TEMP"
           python3 -I - <<'PY'
@@ -108,22 +106,42 @@ jobs:
               'status': status,
               'unit_summary': [line for line in lines if re.fullmatch(r'# (?:tests|suites|pass|fail|cancelled|skipped|todo) [0-9]+', line)],
               'unit_failures': failures,
-              'browser_evidence': {name: read(name+'.log')[-10000:] for name in ['first-lesson-route-browser', 'compact-pages-browser', 'learning-ui-smoke'] if (d/(name+'.log')).exists()},
+              'browser_evidence': {name: read(name+'.log')[-10000:] for name in ['first-lesson-route-browser', 'compact-pages-browser', 'learning-ui-smoke', 'capsule-passport-browser', 'titles-browser'] if (d/(name+'.log')).exists()},
               'setup_failures': {name: read(name+'.log')[-4000:] for name,key in [('install','install'),('build','build'),('browser-install','browser_install')] if status.get(key) not in (None,'0')}
           }
           if status.get('unit') not in (None,'0') and not failures:
               report['unit_startup_failure'] = tap[-6000:]
-          run = os.environ['GITHUB_RUN_ID']+'-'+os.environ['GITHUB_RUN_ATTEMPT']
-          url = 'https://api.github.com/repos/PolyakovAnton/flag-quest/contents/docs/qa-evidence/run-'+run+'.json'
-          payload = json.dumps({'message':'docs(qa): record private automated evidence '+run+' [skip ci]','branch':'qa/product-remediation-2026-12-23','content':base64.b64encode(json.dumps(report,ensure_ascii=False,indent=2).encode()).decode()}).encode()
-          request = urllib.request.Request(url, data=payload, method='PUT', headers={'Authorization':'Bearer '+os.environ['GH_PAT'],'Accept':'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'})
-          try:
-              with urllib.request.urlopen(request,timeout=30) as response:
-                  print('Private diagnostics stored:', response.status)
-          except urllib.error.HTTPError as error:
-              print('Private diagnostics upload failed:',error.code)
-              raise SystemExit(1)
+          (d/'report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
           PY
+          cat > "$RUNNER_TEMP/fq-qa/public.pem" <<'PEM'
+          -----BEGIN CERTIFICATE-----
+          MIIEHzCCAoegAwIBAgIUeg6jx1zg6huSQCOp5jjlD+Lj5r4wDQYJKoZIhvcNAQEL
+          BQAwHzEdMBsGA1UEAwwURmxhZyBRdWVzdCBRQSByZXBvcnQwHhcNMjYxMjIzMTAy
+          MTA0WhcNMjYxMjI0MTAyMTA0WjAfMR0wGwYDVQQDDBRGbGFnIFF1ZXN0IFFBIHJl
+          cG9ydDCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAMNiZOxkcjk61dzn
+          OQF8jAEXpJzzvm+FBCn13VdsGsH+ayz9zAWlGzJB0Nm1IC0IkORG16CPoOIfdwUc
+          TZoc9UEyaZxIozsKTovh0k9Kv5nhm0bgW8wg2NimE1AVTNsJ/SZjC8tJfL25O+xx
+          6EiQPjeSGn3olpMe6csY/KmlWM4rOHC3BJUg1pcTEyJEcesDcKKu3+tVd6g8bq/A
+          KrdXc8ezKYIdjtLAZThOK2mO3sh0kgQ/qSyr52DKtQ63P6W61LXuwQUNkePOon4f
+          Bon8SC8beeRDZhEBBX5RFWu0DitAlR/07xkT+eA0PqEuhP76R6c8uPrDIYFTZVJj
+          vpP6faMCewOvc+J3GbjB4VYrLl28Y7mBiJDZMVf2xmkLijEwbGCo72T2aY/7mRie
+          zIPQ8TmfcoiA1Tezb66Ktp52M8zEO/Fu4sbnH7xO9T0x5xpatTEDe0q3By1cyo4w
+          vx9HWe4gxGzRXGDz6VaOzD0LCKi8uhM0h3Sdrfq9MLFhpjJi8QIDAQABo1MwUTAd
+          BgNVHQ4EFgQUx+DrtwkvcU2B+oJycIy84OpJm9UwHwYDVR0jBBgwFoAUx+Drtwkv
+          cU2B+oJycIy84OpJm9UwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOC
+          AYEAawepL6yUcEHzZGLdKg3iaE32HqB08apxRm/kW2QUDSj8XQr40T9v2RS6yNSI
+          QaTQKfvP8w+FqkDmaoHK0NBbvEb2jly4ipSf7I16/XWSN1vXtdNyvNy6eC6g1saj
+          Ync2Z0D19+BUJ8cXV1fMdaetqmUsH/Uis7HgnKTowjbm//F1fzwLM2cNbEZw94qW
+          GCvjw47RMaw7GwQICXpiVbAE3np5rbq/r8rvdqzie8nY/9DhYXXKaFId0XzT83aM
+          pOnqSx2WSyTMSK2z9RCX/WBq3NZIiTIvLG+8hb4jPOxJ1gZmg4FRw/1o1nqPEcTn
+          BkOgvdwDMqg9/fdTyGgr6JvPl5GIV50VuQwlSPOM/IM69a6mWIJ0E086cy58sjmK
+          0FrWLtZcSkc+OytTQSrzQClt/nbEsZ60rlWdcaDGwydLxr4hoNOrsrNU5a6dZUh+
+          KYcC1umYTD51PlQITtGf1txnj0y/hgiQ8KSDR/NlKEfsy2HvqZXYVezFxLUc65rE
+          5gfl
+          -----END CERTIFICATE-----
+          PEM
+          gzip -c "$RUNNER_TEMP/fq-qa/report.json" | openssl cms -encrypt -aes-256-gcm -binary -outform DER "$RUNNER_TEMP/fq-qa/public.pem" > "$RUNNER_TEMP/fq-qa/report.cms"
+          base64 -w 120 "$RUNNER_TEMP/fq-qa/report.cms" | sed 's/^/FQ_QA_ENCRYPTED /'
       - name: Remove local diagnostic files
         if: ${{ always() }}
         run: rm -rf "$RUNNER_TEMP/fq-qa"
