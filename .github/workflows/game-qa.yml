@@ -1,0 +1,37 @@
+name: Game QA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Fetch game source
+        uses: actions/checkout@v4
+        with:
+          repository: PolyakovAnton/flag-quest
+          ref: qa/ui-regression-triage-2026-12-23
+          token: ${{ secrets.GH_PAT }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run checks without publishing private output
+        shell: bash
+        run: |
+          set +e
+          npm ci > /tmp/install.log 2>&1
+          install_status=$?
+          echo "Dependency installation exit code: $install_status"
+          if [ "$install_status" -ne 0 ]; then exit 1; fi
+          npm test > /tmp/test.log 2>&1
+          test_status=$?
+          npm run build > /tmp/build.log 2>&1
+          build_status=$?
+          echo "Unit test exit code: $test_status"
+          echo "Build exit code: $build_status"
+          rm -f /tmp/install.log /tmp/test.log /tmp/build.log
+          if [ "$test_status" -ne 0 ] || [ "$build_status" -ne 0 ]; then exit 1; fi
